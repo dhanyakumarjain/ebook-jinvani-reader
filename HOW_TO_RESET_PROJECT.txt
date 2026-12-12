@@ -1,0 +1,47 @@
+﻿HOW TO RESET PROJECT
+====================
+
+A. RESET APP VIEW (BROWSER SIDE)
+Use this if the app looks stuck/cached.
+
+1. Close the app tab.
+2. Open browser DevTools (F12) -> Application/Storage:
+   - Clear Site Data (for localhost or GitHub Pages site)
+   - Unregister Service Worker
+3. Hard refresh:
+   Ctrl + F5
+
+(You can also clear localStorage if you want to remove bookmarks/recent stored by browser.)
+
+B. RESET LOCAL CODE CHANGES (GIT)
+Use this if you changed files and want to go back to last committed version.
+
+WARNING: This discards local uncommitted changes.
+
+From project folder:
+  git status
+  git restore .
+  git clean -fd
+
+To sync with GitHub main:
+  git fetch origin
+  git reset --hard origin/main
+
+C. REBUILD CATALOG (data.json) ONLY
+Use this after adding/removing PDFs locally.
+
+  powershell -ExecutionPolicy Bypass -File .\scripts\generate-data.ps1
+
+D. FULL LOCAL "CLEAN RUN"
+1. Stop local server (Ctrl+C).
+2. Start again:
+   scripts\run-local-server.bat
+3. Open:
+   http://localhost:8000
+4. Hard refresh (Ctrl+F5).
+
+E. IF PDFS DON'T LOAD
+- Check internet (PDFs are hosted on Hugging Face).
+- Check the HF dataset has the same media path:
+  https://huggingface.co/datasets/dhanyakumarjain/ebook-jinwani
+- Check browser console for 404 errors (path mismatch).

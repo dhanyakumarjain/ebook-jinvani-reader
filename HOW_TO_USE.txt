@@ -1,0 +1,31 @@
+﻿JINVANI EBOOK READER - HOW TO USE
+================================
+
+WHAT THIS PROJECT IS
+- A simple static web app (PWA) for browsing and reading Jain PDF books.
+- Main page shows folders/books from data.json.
+- PDFs open in the built-in PDF viewer.
+
+LIVE LINK (GitHub Pages)
+- https://dhanyakumarjain.github.io/ebook-jinvani-reader/
+
+WHERE MEDIA (PDFs) ARE STORED
+- PDF files are hosted on Hugging Face dataset:
+  https://huggingface.co/datasets/dhanyakumarjain/ebook-jinwani
+- The app loads PDFs from this HF dataset (resolve/main URL).
+- data.json contains the folder/file list and relative media paths.
+
+HOW TO USE THE APP (FOR USERS)
+1. Open the app link (or run locally).
+2. Home screen shows folders (categories).
+3. Tap/click a folder to open it.
+4. Tap/click a book name to open the PDF in the reader.
+5. Use "Download" button to download a PDF.
+6. Use search (magnifying glass) to search book names/paths.
+7. Use "Back" to go to previous folder.
+8. Use Home icon to return to main folder list.
+9. In reader: swipe/tap sides (single-page mode) or scroll (continuous mode) depending on view; use Close/Home to exit reader.
+
+NOTES
+- Internet is required to load PDFs from Hugging Face (unless you have local media and local setup).
+- The app is designed to be simple and senior-friendly.

@@ -1,0 +1,48 @@
+﻿HOW TO RUN ON ANOTHER COMPUTER (WINDOWS / LAPTOP / PC)
+=====================================================
+
+OPTION A - USE ONLINE (EASIEST)
+1. Open this link in browser (Chrome/Edge recommended):
+   https://dhanyakumarjain.github.io/ebook-jinvani-reader/
+2. No install needed. Internet required for PDFs (hosted on Hugging Face).
+
+OPTION B - RUN LOCAL COPY (RECOMMENDED FOR OFFLINE/DEV)
+1. Copy the full project folder to the other computer.
+   Important folders/files to keep:
+   - index.html
+   - script.js
+   - pdf-viewer.js
+   - service-worker.js
+   - manifest.json
+   - data.json
+   - style.css, enhanced-styles.css, decorative-enhancements.css, senior-ui.css
+   - assets/ (pdfjs, fontawesome, icons)
+   - media/ (PDF files)  [optional locally if using HF links; required for fully offline local-media setup]
+   - scripts/ (helper scripts)
+   - .gitattributes, .gitignore (if using git)
+
+2. Install Python (if not installed):
+   - https://www.python.org/downloads/
+   - During install, check "Add Python to PATH"
+
+3. Start local server:
+   - Double-click: scripts\run-local-server.bat
+   OR run manually in PowerShell/CMD from project folder:
+     python -m http.server 8000
+
+4. Open browser:
+   http://localhost:8000
+
+5. Stop server:
+   - Press Ctrl + C in the server window/terminal.
+
+IMPORTANT
+- Do NOT open index.html by double-clicking only (file://). Use a local server.
+- Current app is configured to load PDFs from Hugging Face dataset.
+  If internet is not available, PDF loading from HF will fail unless you change code to use local media paths.
+
+OPTION C - COPY TO ANOTHER PC WITH GIT
+1. Install Git.
+2. Clone:
+   git clone https://github.com/dhanyakumarjain/ebook-jinvani-reader.git
+3. Run local server as in Option B.

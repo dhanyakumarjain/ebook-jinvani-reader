@@ -1,0 +1,66 @@
+﻿HOW TO ADD NEW FILES (PDFs)
+===========================
+
+CURRENT SETUP (IMPORTANT)
+- The webapp reads the catalog from data.json.
+- The webapp loads PDF files from Hugging Face dataset:
+  https://huggingface.co/datasets/dhanyakumarjain/ebook-jinwani/resolve/main/
+- So for new PDFs to work on the live app, you must:
+  1) add PDF to local media folder,
+  2) regenerate data.json,
+  3) upload the new PDF(s) to Hugging Face dataset,
+  4) push updated data.json/app to GitHub.
+
+STEP-BY-STEP
+
+1. ADD PDF FILES LOCALLY
+- Put PDF files inside the correct folder under:
+  media\<category-folder>\
+- Keep names clear. Avoid very long names if possible.
+- Example:
+  media\01 प्रार्थना\my-new-book.pdf
+
+2. REGENERATE data.json (CATALOG)
+Run one of these from project root:
+- PowerShell:
+  powershell -ExecutionPolicy Bypass -File .\scripts\generate-data.ps1
+- Or double-click:
+  scripts\generate-data.bat
+
+This scans media/ and rebuilds data.json.
+
+3. TEST LOCALLY
+- Start server:
+  scripts\run-local-server.bat
+- Open:
+  http://localhost:8000
+- Confirm the new book appears and opens.
+
+4. UPLOAD NEW MEDIA TO HUGGING FACE DATASET
+(Required for live GitHub Pages app because media is hosted on HF)
+- Dataset repo:
+  https://huggingface.co/datasets/dhanyakumarjain/ebook-jinwani
+- You can upload using Hugging Face web UI (Add file -> Upload files) keeping the same folder structure:
+  media/<same-folder>/<same-file-name>.pdf
+OR use git/lfs from a cloned dataset repo.
+
+Make sure the path in HF matches the path in data.json exactly.
+
+5. PUSH APP/DATA CHANGES TO GITHUB
+From project folder:
+  git add data.json
+  git commit -m "Add new books to catalog"
+  git push origin main
+
+If you changed app code too, add those files as well.
+
+6. VERIFY LIVE
+- Open:
+  https://dhanyakumarjain.github.io/ebook-jinvani-reader/
+- Hard refresh (Ctrl+F5) if needed.
+- Test the new PDF.
+
+TROUBLESHOOTING
+- New file not visible: data.json was not regenerated or not pushed.
+- File visible but not opening: PDF not uploaded to HF, or path/name mismatch.
+- Special characters/spaces: supported, but keep filename/path exactly same in HF and data.json.
