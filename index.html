@@ -1,355 +1,191 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="hi" translate="no" class="notranslate">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>eBook Jinvani Reader - PDF Library</title>
-    
+    <meta name="google" content="notranslate">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>e-Book जिनवाणी रीडर</title>
+
     <!-- PWA Meta Tags -->
-    <meta name="description" content="A beautiful PDF reader for Jain religious texts and scriptures">
-    <meta name="theme-color" content="#667eea">
+    <meta name="description" content="A simple PDF library for Jain religious texts and scriptures">
+    <meta name="theme-color" content="#f7f3e8">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="Jinvani">
-    
-    <!-- PWA Manifest -->
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="जिनवाणी">
+
+    <!-- PWA Manifest & Icons -->
     <link rel="manifest" href="manifest.json">
-    
-    <!-- Icons -->
-    <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
+    <link rel="icon" type="image/png" href="assets/icon-192.png">
     <link rel="apple-touch-icon" href="assets/icon-192.png">
-    
+
+    <!-- Existing theme styles (kept for the PDF reader) -->
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="enhanced-styles.css">
-    <link rel="stylesheet" href="landing-page.css">
     <link rel="stylesheet" href="decorative-enhancements.css">
+
+    <!-- Simple, senior-friendly interface overrides -->
+    <link rel="stylesheet" href="senior-ui.css">
+
     <!-- Font Awesome for Icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="assets/fontawesome/css/all.min.css">
     <!-- Google Fonts -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
-    <!-- Floating Particles Background -->
-    <div class="floating-particles">
-        <div class="particle"></div>
-        <div class="particle"></div>
-        <div class="particle"></div>
-        <div class="particle"></div>
-        <div class="particle"></div>
-    </div>
-    
-    <!-- Header -->
-    <header class="header">
-        <div class="header-left">
-            <button class="menu-toggle" id="menuToggle" aria-label="Toggle Menu">
-                <i class="fas fa-bars"></i>
+    <main class="app-shell" id="appShell">
+        <header class="app-topbar">
+            <button type="button" class="top-home-btn" id="homeBtn" aria-label="मुख्य पृष्ठ / Home">
+                <img class="top-home-icon" src="MUNISUVRATHDBLK.png" alt="" aria-hidden="true" width="44" height="44">
             </button>
-            <h1 class="logo" data-mobile-text="eBook Jinvani Reader">
-                <i class="fas fa-book-open"></i>
-                eBook Jinvani Reader
-            </h1>
-        </div>
-        <div class="header-right">
-            <button class="header-btn" id="homeBtn" title="Home">
-                <i class="fas fa-home"></i>
-                <span>Home</span>
-            </button>
-            <button class="header-btn" id="addBookmarkHeaderBtn" title="Add Bookmark" style="display: none;">
-                <i class="fas fa-bookmark"></i>
-                <span>Add Bookmark</span>
-            </button>
-            <button class="header-btn" id="viewBookmarksBtn" title="View Bookmarks">
-                <i class="far fa-bookmark"></i>
-                <span>View Bookmarks</span>
-            </button>
-            <button class="theme-toggle" id="themeToggle" aria-label="Toggle Theme">
-                <i class="fas fa-moon"></i>
-            </button>
-            <button class="close-app-btn" id="closeAppBtn" aria-label="Close App" title="Close App">
-                <i class="fas fa-times"></i>
-            </button>
-        </div>
-    </header>
 
-    <!-- Main Container -->
-    <div class="container">
-        <!-- Sidebar -->
-        <aside class="sidebar" id="sidebar">
-            <div class="sidebar-header">
-                <h2>
-                    <i class="fas fa-folder-tree"></i>
-                    Library
-                </h2>
-                <button class="collapse-all" id="collapseAll" title="Collapse All Folders">
-                    <i class="fas fa-compress-alt"></i>
+            <div class="app-title-wrap">
+                <h1 class="app-title">e-Book जिनवाणी रीडर</h1>
+                <p class="app-subtitle">इंटरनेट एवं अन्य स्रोतों से जैन सामग्री का संग्रह</p>
+            </div>
+
+            <button type="button" class="top-close-btn" id="closeAppBtn" aria-label="बंद करें / Close app">
+                <i class="fas fa-xmark" aria-hidden="true"></i>
+                <span class="top-close-label" aria-hidden="true">Close</span>
+            </button>
+        </header>
+
+        <div class="search-bar" id="searchBar">
+            <button
+                type="button"
+                class="search-toggle"
+                id="searchToggle"
+                aria-label="खोजें / Search"
+                aria-expanded="false"
+                aria-controls="librarySearchPanel"
+            >
+                <i class="fas fa-search search-toggle-icon-open" aria-hidden="true"></i>
+                <i class="fas fa-times search-toggle-icon-close" aria-hidden="true"></i>
+            </button>
+
+            <div class="search-container" id="librarySearchPanel" role="search">
+                <i class="fas fa-search search-icon" aria-hidden="true"></i>
+                <input
+                    type="search"
+                    id="searchInput"
+                    class="search-input"
+                    placeholder="खोजें / Search"
+                    aria-label="खोजें / Search"
+                    autocomplete="off"
+                    spellcheck="false"
+                >
+                <button type="button" class="search-clear" id="searchClear" aria-label="खोज मिटाएँ / Clear search">
+                    <i class="fas fa-times" aria-hidden="true"></i>
                 </button>
             </div>
-            <div class="folder-tree" id="folderTree">
-                <!-- Dynamically generated folder structure -->
-                <div class="loading">
-                    <i class="fas fa-spinner fa-spin"></i>
-                    <p>Loading library...</p>
-                </div>
+        </div>
+
+        <nav class="breadcrumb" id="breadcrumb" aria-label="Location"></nav>
+
+        <section class="book-list" id="bookList" aria-live="polite">
+            <div class="loading">
+                <i class="fas fa-spinner fa-spin"></i>
+                <p>सूची लोड हो रही है… / Loading…</p>
             </div>
-        </aside>
+        </section>
 
-        <!-- Main Content -->
-        <main class="main-content">
-            <!-- Breadcrumb -->
-            <nav class="breadcrumb" id="breadcrumb" aria-label="Breadcrumb">
-                <a href="#" class="breadcrumb-item" data-path="">
-                    <i class="fas fa-home"></i>
-                    Home
-                </a>
-            </nav>
+        <div class="empty-state" id="emptyState" style="display: none;">
+            <i class="fas fa-inbox"></i>
+            <h3>कुछ नहीं मिला / Nothing found</h3>
+            <p>कृपया दूसरा नाम खोजें। / Please try another search.</p>
+        </div>
 
-            <!-- PDF Grid -->
-            <div class="pdf-grid" id="pdfGrid">
-                <!-- Simplified Welcome/Landing Page -->
-                <div class="welcome-screen" id="welcomeScreen">
-                    <!-- Simple Hero Section with 3 Elements -->
-                    <section class="hero-section-simple">
-                        <h1 class="main-title">ई-बुक जिनवानी रीडर</h1>
-                        <div class="hero-image-wrapper">
-                            <img src="MUNISUVRATHDBLK.png" alt="Munisuvrat Bhagwan" class="main-hero-image">
-                        </div>
-                        <p class="author-credit">धन्यकुमार जैन द्वारा संकलित</p>
-                        
-                        <!-- Last Updated Time -->
-                        <p class="last-updated" id="lastUpdated">
-                            <i class="fas fa-clock"></i>
-                            Last Updated: <span id="updateTime">Loading...</span>
-                        </p>
-                    </section>
-                    
-                    <!-- Bookmarks Section on Home Page (Hidden by default) -->
-                    <section class="home-bookmarks-section" id="homeBookmarksSection" style="display: none;">
-                        <div class="bookmarks-grid" id="homeBookmarksGrid">
-                            <!-- Dynamically populated -->
-                        </div>
-                    </section>
-                    
-                    <!-- Install PWA Prompt -->
-                    <div class="install-prompt" id="installPrompt" style="display: none;">
-                        <div class="install-prompt-content">
-                            <i class="fas fa-download"></i>
-                            <div>
-                                <strong>Install Jinvani Reader</strong>
-                                <p>Add to your home screen for quick access</p>
-                            </div>
-                            <button class="btn-install" id="installButton">Install</button>
-                            <button class="btn-dismiss" id="dismissInstall">
-                                <i class="fas fa-times"></i>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
+        <div class="error-state" id="errorState" style="display: none;">
+            <i class="fas fa-exclamation-triangle"></i>
+            <h3>सूची लोड नहीं हुई / Could not load the list</h3>
+            <p id="errorMessage">data.json लोड नहीं हुआ। / data.json could not be loaded.</p>
+            <button type="button" class="btn-primary" id="retryBtn">
+                <i class="fas fa-redo"></i>
+                फिर कोशिश करें / Retry
+            </button>
+        </div>
+    </main>
 
-            <!-- Empty State -->
-            <div class="empty-state" id="emptyState" style="display: none;">
-                <i class="fas fa-inbox"></i>
-                <h3>No PDFs Found</h3>
-                <p>No PDFs match your search criteria</p>
-            </div>
+    <!-- Full-screen PDF Reader -->
+    <div class="modal reader-modal" id="pdfModal" role="dialog" aria-modal="true" aria-label="PDF reader">
+        <div class="modal-content reader-shell">
+            <div class="reader-topbar">
+                <button type="button" class="reader-top-btn reader-home-btn" id="readerHomeBtn">
+                    <i class="fas fa-house" aria-hidden="true"></i>
+                    <span class="top-btn-text">
+                        <strong>मुख्य पृष्ठ</strong>
+                        <small>Home</small>
+                    </span>
+                </button>
 
-            <!-- Error State -->
-            <div class="error-state" id="errorState" style="display: none;">
-                <i class="fas fa-exclamation-triangle"></i>
-                <h3>Error Loading Library</h3>
-                <p id="errorMessage">Could not load data.json. Please run generate-data.bat</p>
-                <button class="btn-primary" onclick="location.reload()">
-                    <i class="fas fa-redo"></i>
-                    Retry
+                <button type="button" class="reader-top-btn reader-close" id="modalClose" aria-label="बंद करें / Close reader">
+                    <i class="fas fa-xmark" aria-hidden="true"></i>
+                    <span class="top-btn-text">
+                        <strong>बंद करें</strong>
+                        <small>Close</small>
+                    </span>
                 </button>
             </div>
-        </main>
-    </div>
 
-    <!-- PDF Viewer Modal -->
-    <div class="modal" id="pdfModal">
-        <div class="modal-content">
-            <div class="modal-header">
-                <div class="modal-title-section">
-                    <h3 id="modalTitle">PDF Viewer</h3>
-                    <span class="reading-progress" id="readingProgress">0%</span>
-                </div>
-                <div class="modal-controls">
-                    <button class="modal-btn" id="fullscreenBtn" title="Fullscreen">
-                        <i class="fas fa-expand"></i>
-                    </button>
-                    <button class="modal-close" id="modalClose" aria-label="Close Modal">
-                        <i class="fas fa-times"></i>
-                    </button>
-                </div>
-            </div>
-            
-            <div class="pdf-controls">
-                <!-- Primary Controls (Always Visible) -->
-                <div class="primary-controls">
-
-                    <!-- Navigation: colourful icon+label buttons -->
-                    <button class="btn-control btn-nav btn-nav-top" id="firstPage" title="First Page (Home)">
-                        <i class="fas fa-angle-double-up"></i>
-                        <span class="btn-nav-label">Top</span>
-                    </button>
-
-                    <button class="btn-control btn-nav btn-nav-prev" id="prevPage" title="Previous Page">
-                        <i class="fas fa-chevron-left"></i>
-                        <span class="btn-nav-label">Prev</span>
-                    </button>
-                    
-                    <div class="page-indicator">
-                        <input type="number" id="pageNumber" min="1" value="1" class="page-input">
-                        <span class="page-separator">/</span>
-                        <span id="totalPages">0</span>
-                        <span class="zoom-level" id="zoomLevel">150%</span>
-                    </div>
-                    
-                    <button class="btn-control btn-nav btn-nav-next" id="nextPage" title="Next Page">
-                        <span class="btn-nav-label">Next</span>
-                        <i class="fas fa-chevron-right"></i>
-                    </button>
-
-                    <button class="btn-control btn-nav btn-nav-bottom" id="lastPage" title="Last Page (End)">
-                        <i class="fas fa-angle-double-down"></i>
-                        <span class="btn-nav-label">End</span>
-                    </button>
-                    
-                    <button class="btn-control btn-nav btn-nav-zoomout" id="zoomOut" title="Zoom Out">
-                        <i class="fas fa-search-minus"></i>
-                    </button>
-                    
-                    <button class="btn-control btn-nav btn-nav-zoomin" id="zoomIn" title="Zoom In">
-                        <i class="fas fa-search-plus"></i>
-                    </button>
-
-                    <!-- Bookmark & Download always visible -->
-                    <button class="btn-control btn-nav btn-nav-bookmark bookmark-btn" id="bookmarkPageBtn" title="Bookmark This Page (Press B)">
-                        <i class="fas fa-bookmark"></i>
-                        <span class="btn-label">Save</span>
-                    </button>
-                    <button class="btn-control btn-nav btn-nav-download" id="downloadPdf" title="Download PDF">
-                        <i class="fas fa-download"></i>
-                    </button>
-                    
-                    <button class="btn-control btn-more" id="moreControls" title="More Options">
-                        <i class="fas fa-ellipsis-v"></i>
-                    </button>
-                </div>
-                
-                <!-- Secondary Controls (Collapsible via ⋮ button) -->
-                <div class="secondary-controls" id="secondaryControls">
-                    <button class="btn-control" id="toggleViewMode" title="Toggle View Mode">
-                        <i class="fas fa-th-list"></i>
-                    </button>
-                    <button class="btn-control" id="fitWidth" title="Fit Width">
-                        <i class="fas fa-arrows-alt-h"></i>
-                    </button>
-                    <button class="btn-control" id="fitPage" title="Fit Page">
-                        <i class="fas fa-compress"></i>
-                    </button>
-                    <button class="btn-control" id="rotateLeft" title="Rotate Left">
-                        <i class="fas fa-undo"></i>
-                    </button>
-                    <button class="btn-control" id="rotateRight" title="Rotate Right">
-                        <i class="fas fa-redo"></i>
-                    </button>
-                    <button class="btn-control" id="searchPdfBtn" title="Search in PDF">
-                        <i class="fas fa-search"></i>
-                    </button>
-                </div>
-            </div>
-            
-            <div class="modal-body">
+            <div class="modal-body reader-body">
                 <!-- Single Page View -->
                 <div class="pdf-viewer-container" id="singlePageView">
                     <canvas id="pdfCanvas"></canvas>
                     <div class="pdf-loading" id="pdfLoading">
                         <i class="fas fa-spinner fa-spin"></i>
-                        <p>Loading page...</p>
+                        <p>पृष्ठ लोड हो रहा है… / Loading page…</p>
                     </div>
                 </div>
-                
-                <!-- Scroll View (Multiple Pages) -->
+
+                <!-- Vertical continuous-scroll view (default reader mode) -->
                 <div class="pdf-scroll-container" id="scrollView" style="display: none;">
                     <div id="pagesContainer"></div>
                     <div class="pdf-loading" id="scrollLoading">
                         <i class="fas fa-spinner fa-spin"></i>
-                        <p>Loading pages...</p>
+                        <p>Loading pages…</p>
                     </div>
                 </div>
             </div>
-        </div>
-    </div>
 
-    <!-- Bookmarks Panel -->
-    <div class="bookmarks-panel" id="bookmarksPanel">
-        <div class="bookmarks-header">
-            <h3><i class="fas fa-bookmark"></i> Bookmarks</h3>
-            <button class="close-bookmarks" id="closeBookmarks">
-                <i class="fas fa-times"></i>
-            </button>
-        </div>
-        <div class="bookmarks-list" id="bookmarksList">
-            <p class="empty-bookmarks">No bookmarks yet</p>
-        </div>
-    </div>
-
-    <!-- PDF Search Panel -->
-    <div class="search-panel" id="searchPanel">
-        <div class="search-panel-header">
-            <h3><i class="fas fa-search"></i> Search in PDF</h3>
-            <button class="close-search" id="closeSearch">
-                <i class="fas fa-times"></i>
-            </button>
-        </div>
-        <div class="search-panel-body">
-            <div class="search-input-container">
-                <input type="text" id="pdfSearchInput" placeholder="Search text in current PDF..." class="pdf-search-input">
-                <button class="btn-search" id="searchInPdf">
-                    <i class="fas fa-search"></i>
-                </button>
-            </div>
-            <div class="search-options">
-                <label>
-                    <input type="checkbox" id="caseSensitiveSearch"> Case sensitive
-                </label>
-                <label>
-                    <input type="checkbox" id="wholeWordSearch"> Whole words
-                </label>
-            </div>
-            <div class="search-results" id="searchResults">
-                <p class="search-placeholder">Enter text to search...</p>
+            <!-- Hidden compatibility fields used internally by pdf-viewer.js -->
+            <div class="reader-compat" hidden aria-hidden="true">
+                <span id="modalTitle"></span>
+                <input type="number" id="pageNumber" min="1" value="1">
+                <span id="totalPages">0</span>
+                <span id="zoomLevel">150%</span>
+                <span id="readingProgress">0%</span>
             </div>
         </div>
     </div>
 
-    <!-- PDF.js Library -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <!-- PDF.js Library (bundled locally so the reader works offline) -->
+    <script src="assets/pdfjs/pdf.min.js"></script>
     <script>
-        // Configure PDF.js worker
         if (typeof pdfjsLib !== 'undefined') {
-            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+            pdfjsLib.GlobalWorkerOptions.workerSrc = 'assets/pdfjs/pdf.worker.min.js';
         }
     </script>
-    
+
     <!-- PDF Viewer Script -->
     <script src="pdf-viewer.js"></script>
-    
-    <!-- PDF Search Script -->
-    <script src="pdf-search.js"></script>
-    
-    <!-- Landing Page Script -->
-    <script src="landing-page.js"></script>
-    
+
     <!-- Main Application Script -->
     <script src="script.js"></script>
-    
+
     <!-- PWA Registration -->
     <script>
-        // Register Service Worker
         if ('serviceWorker' in navigator) {
+            const hadServiceWorker = Boolean(navigator.serviceWorker.controller);
+            let refreshingForNewWorker = false;
+
+            if (hadServiceWorker) {
+                navigator.serviceWorker.addEventListener('controllerchange', () => {
+                    if (refreshingForNewWorker) return;
+                    refreshingForNewWorker = true;
+                    window.location.reload();
+                });
+            }
+
             window.addEventListener('load', () => {
                 navigator.serviceWorker.register('/service-worker.js')
                     .then((registration) => {
@@ -360,59 +196,6 @@
                     });
             });
         }
-        
-        // PWA Install Prompt
-        let deferredPrompt;
-        window.addEventListener('beforeinstallprompt', (e) => {
-            e.preventDefault();
-            deferredPrompt = e;
-            
-            // Show install prompt
-            const installPrompt = document.getElementById('installPrompt');
-            if (installPrompt) {
-                installPrompt.style.display = 'block';
-            }
-        });
-        
-        // Install button click
-        document.addEventListener('DOMContentLoaded', () => {
-            const installButton = document.getElementById('installButton');
-            const dismissInstall = document.getElementById('dismissInstall');
-            const installPrompt = document.getElementById('installPrompt');
-            
-            if (installButton) {
-                installButton.addEventListener('click', async () => {
-                    if (deferredPrompt) {
-                        deferredPrompt.prompt();
-                        const { outcome } = await deferredPrompt.userChoice;
-                        console.log(`User response: ${outcome}`);
-                        deferredPrompt = null;
-                        installPrompt.style.display = 'none';
-                    }
-                });
-            }
-            
-            if (dismissInstall) {
-                dismissInstall.addEventListener('click', () => {
-                    installPrompt.style.display = 'none';
-                    localStorage.setItem('installPromptDismissed', 'true');
-                });
-            }
-            
-            // Don't show if previously dismissed
-            if (localStorage.getItem('installPromptDismissed') === 'true') {
-                installPrompt.style.display = 'none';
-            }
-        });
-        
-        // Update recent count on welcome screen
-        window.addEventListener('DOMContentLoaded', () => {
-            const recentBooks = JSON.parse(localStorage.getItem('recentBooks') || '[]');
-            const recentCount = document.getElementById('recentCount');
-            if (recentCount) {
-                recentCount.textContent = recentBooks.length;
-            }
-        });
     </script>
 </body>
 </html>

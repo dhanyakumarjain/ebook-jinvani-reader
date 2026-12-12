@@ -34,8 +34,8 @@ echo   Resetting Library...
 echo ========================================
 echo.
 
-REM Navigate to project root
-cd ..
+REM Navigate to project root (works regardless of current working directory)
+cd /d "%~dp0.."
 
 REM Count PDFs before deletion
 set pdfCount=0
@@ -43,7 +43,7 @@ for /r "media" %%f in (*.pdf) do (
     set /a pdfCount+=1
 )
 
-echo [1/3] Found %pdfCount% PDF file(s) to delete
+echo [1/3] Found %pdfCount% PDF file^(s^) to delete
 echo.
 
 REM Delete all PDFs from media folder
@@ -69,7 +69,7 @@ echo ========================================
 echo   RESET COMPLETE!
 echo ========================================
 echo.
-echo - Deleted %pdfCount% PDF file(s)
+echo - Deleted %pdfCount% PDF file^(s^)
 echo - data.json reset to empty structure
 echo - Folder structure preserved
 echo.

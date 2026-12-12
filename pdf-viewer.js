@@ -2,6 +2,15 @@
 // ENHANCED PDF VIEWER
 // ========================================
 
+// Encode each path segment so spaces, Devanagari, &, #, and ? in filenames
+// are passed to PDF.js safely.
+function encodePdfPath(path) {
+    return String(path)
+        .split('/')
+        .map((segment) => encodeURIComponent(segment))
+        .join('/');
+}
+
 class PDFViewer {
     constructor() {
         console.log('PDFViewer constructor called');
@@ -14,8 +23,15 @@ class PDFViewer {
         this.rendering = false;
         this.currentPdfPath = '';
         this.currentPdfName = '';
-        this.viewMode = 'single'; // 'single' or 'scroll'
+        this.viewMode = 'scroll'; // vertical continuous scroll
         this.renderedPages = new Set();
+        this.renderingPages = new Set();
+        this.pagePlaceholders = new Map();
+        this.pageList = [];
+        this.scrollRenderTimer = null;
+        this.loadGeneration = 0;
+        this.lastTouchTime = 0;
+        this.hasShownTapHint = false;
         
         // DOM elements
         this.canvas = document.getElementById('pdfCanvas');
@@ -140,12 +156,14 @@ class PDFViewer {
         
         // Other controls
         const downloadPdfBtn = document.getElementById('downloadPdf');
+        const readerHomeBtn = document.getElementById('readerHomeBtn');
         const bookmarkPageBtn = document.getElementById('bookmarkPageBtn');
         const fullscreenBtn = document.getElementById('fullscreenBtn');
         const searchPdfBtn = document.getElementById('searchPdfBtn');
         const closeSearchBtn = document.getElementById('closeSearch');
         
         addButtonEvent(downloadPdfBtn, () => this.downloadPdf());
+        addButtonEvent(readerHomeBtn, () => this.closePdf());
         if (bookmarkPageBtn) {
             addButtonEvent(bookmarkPageBtn, () => this.addBookmark());
             bookmarkPageBtn.title = 'Bookmark This Page (B)';
@@ -182,43 +200,63 @@ class PDFViewer {
         // Touch gestures for mobile
         this.initializeTouchGestures();
         
-        // Keyboard shortcuts
+        // Keyboard shortcuts (desktop)
         document.addEventListener('keydown', (e) => {
             if (!this.modal.classList.contains('active')) return;
+            if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
             
             switch(e.key) {
                 case 'ArrowLeft':
-                case 'PageUp':
                     if (this.viewMode === 'single') this.previousPage();
                     break;
                 case 'ArrowRight':
-                case 'PageDown':
                     if (this.viewMode === 'single') this.nextPage();
+                    break;
+                case 'ArrowUp':
+                    if (this.viewMode === 'scroll') {
+                        e.preventDefault();
+                        this.scrollView.scrollBy({
+                            top: -this.scrollView.clientHeight * 0.85,
+                            behavior: 'smooth'
+                        });
+                    }
+                    break;
+                case 'ArrowDown':
+                    if (this.viewMode === 'scroll') {
+                        e.preventDefault();
+                        this.scrollView.scrollBy({
+                            top: this.scrollView.clientHeight * 0.85,
+                            behavior: 'smooth'
+                        });
+                    }
+                    break;
+                case 'PageUp':
+                    if (this.viewMode === 'single') {
+                        this.previousPage();
+                    } else {
+                        e.preventDefault();
+                        this.scrollView.scrollBy({
+                            top: -this.scrollView.clientHeight * 0.85,
+                            behavior: 'smooth'
+                        });
+                    }
+                    break;
+                case 'PageDown':
+                    if (this.viewMode === 'single') {
+                        this.nextPage();
+                    } else {
+                        e.preventDefault();
+                        this.scrollView.scrollBy({
+                            top: this.scrollView.clientHeight * 0.85,
+                            behavior: 'smooth'
+                        });
+                    }
                     break;
                 case 'Home':
                     this.goToPage(1);
                     break;
                 case 'End':
                     this.goToPage(this.totalPages);
-                    break;
-                case '+':
-                case '=':
-                    this.zoomIn();
-                    break;
-                case '-':
-                    this.zoomOut();
-                    break;
-                case 'f':
-                case 'F':
-                    this.toggleFullscreen();
-                    break;
-                case 'b':
-                case 'B':
-                    this.addBookmark();
-                    break;
-                case 's':
-                case 'S':
-                    this.toggleViewMode();
                     break;
             }
         });
@@ -228,18 +266,23 @@ class PDFViewer {
     
     initializeTouchGestures() {
         let touchStartX = 0;
+        let touchStartY = 0;
         let touchEndX = 0;
-        
+        let touchEndY = 0;
+        let touchStartTime = 0;
+        let tapMoved = false;
+
         // Pinch to zoom variables
         let initialDistance = 0;
         let currentScale = this.scale;
-        
+        let wasPinching = false;
+
         const handleSwipe = () => {
             if (this.viewMode !== 'single') return;
-            
+
             const swipeThreshold = 50;
             const diff = touchStartX - touchEndX;
-            
+
             if (Math.abs(diff) > swipeThreshold) {
                 if (diff > 0) {
                     // Swipe left - next page
@@ -248,15 +291,36 @@ class PDFViewer {
                     // Swipe right - previous page
                     this.previousPage();
                 }
+                return true;
+            }
+            return false;
+        };
+
+        const handleTapZones = () => {
+            if (this.viewMode !== 'single') return;
+
+            const rect = this.singlePageView.getBoundingClientRect();
+            const x = touchEndX - rect.left;
+
+            // Large invisible tap zones: left 30% = previous, right 30% = next.
+            if (x <= rect.width * 0.3) {
+                this.previousPage();
+            } else if (x >= rect.width * 0.7) {
+                this.nextPage();
             }
         };
-        
-        // Swipe gestures
+
+        // Swipe and tap gestures
         this.singlePageView.addEventListener('touchstart', (e) => {
             if (e.touches.length === 1) {
-                touchStartX = e.changedTouches[0].screenX;
+                touchStartX = e.changedTouches[0].clientX;
+                touchStartY = e.changedTouches[0].clientY;
+                touchStartTime = Date.now();
+                tapMoved = false;
+                wasPinching = false;
             } else if (e.touches.length === 2) {
                 // Pinch zoom start
+                wasPinching = true;
                 const touch1 = e.touches[0];
                 const touch2 = e.touches[1];
                 initialDistance = Math.hypot(
@@ -265,8 +329,8 @@ class PDFViewer {
                 );
                 currentScale = this.scale;
             }
-        });
-        
+        }, { passive: true });
+
         this.singlePageView.addEventListener('touchmove', (e) => {
             if (e.touches.length === 2) {
                 e.preventDefault();
@@ -276,155 +340,347 @@ class PDFViewer {
                     touch2.pageX - touch1.pageX,
                     touch2.pageY - touch1.pageY
                 );
-                
+
                 if (initialDistance > 0) {
                     const scaleChange = currentDistance / initialDistance;
                     this.scale = Math.max(0.5, Math.min(5, currentScale * scaleChange));
                     this.updateZoomLevel();
                 }
+            } else if (e.touches.length === 1) {
+                const dx = Math.abs(e.touches[0].clientX - touchStartX);
+                const dy = Math.abs(e.touches[0].clientY - touchStartY);
+                if (dx > 12 || dy > 12) {
+                    tapMoved = true;
+                }
             }
         }, { passive: false });
-        
+
         this.singlePageView.addEventListener('touchend', (e) => {
-            if (e.changedTouches.length === 1 && e.touches.length === 0) {
-                touchEndX = e.changedTouches[0].screenX;
+            if (wasPinching) {
+                if (e.touches.length === 0 && initialDistance > 0) {
+                    initialDistance = 0;
+                    this.renderPage(this.currentPage);
+                }
+                wasPinching = false;
+                return;
+            }
+
+            if (e.changedTouches.length !== 1 || e.touches.length !== 0) return;
+
+            touchEndX = e.changedTouches[0].clientX;
+            touchEndY = e.changedTouches[0].clientY;
+
+            const movedEnough = tapMoved ||
+                Math.abs(touchStartX - touchEndX) > 50 ||
+                Math.abs(touchStartY - touchEndY) > 40;
+
+            if (movedEnough) {
                 handleSwipe();
-            } else if (e.touches.length === 0 && initialDistance > 0) {
-                // Pinch zoom end - re-render with new scale
-                initialDistance = 0;
-                this.renderPage(this.currentPage);
+            } else if (Date.now() - touchStartTime < 600) {
+                // A short, still tap. Use the large left/right zones.
+                handleTapZones();
             }
         });
+
+        // Desktop/pointer support: large left/right click zones.
+        this.singlePageView.addEventListener('click', (e) => {
+            if (Date.now() - this.lastTouchTime < 500) return;
+
+            const rect = this.singlePageView.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+
+            if (x <= rect.width * 0.2) {
+                this.previousPage();
+            } else if (x >= rect.width * 0.8) {
+                this.nextPage();
+            }
+        });
+
+        const markTouch = () => { this.lastTouchTime = Date.now(); };
+        this.singlePageView.addEventListener('touchstart', markTouch, { passive: true });
+        this.singlePageView.addEventListener('touchend', markTouch, { passive: true });
     }
     
     toggleViewMode() {
         this.viewMode = this.viewMode === 'single' ? 'scroll' : 'single';
         
         const btn = document.getElementById('toggleViewMode');
-        const icon = btn.querySelector('i');
+        const icon = btn ? btn.querySelector('i') : null;
         
         if (this.viewMode === 'scroll') {
             this.singlePageView.style.display = 'none';
             this.scrollView.style.display = 'block';
-            icon.className = 'fas fa-file';
-            btn.title = 'Single Page Mode';
+            if (icon) icon.className = 'fas fa-file';
+            if (btn) btn.title = 'Single Page Mode';
             this.renderScrollView();
         } else {
             this.singlePageView.style.display = 'flex';
             this.scrollView.style.display = 'none';
-            icon.className = 'fas fa-th-list';
-            btn.title = 'Scroll Mode';
+            if (icon) icon.className = 'fas fa-th-list';
+            if (btn) btn.title = 'Scroll Mode';
             this.renderPage(this.currentPage);
         }
     }
     
     async renderScrollView() {
-        this.scrollLoading.style.display = 'flex';
+        if (!this.pdfDoc || !this.pagesContainer || !this.scrollView) return;
+        
+        const generation = this.loadGeneration;
+        if (this.scrollLoading) this.scrollLoading.style.display = 'flex';
         this.pagesContainer.innerHTML = '';
         this.renderedPages.clear();
+        this.renderingPages.clear();
+        this.pagePlaceholders.clear();
+        this.pageList = [];
         
         try {
-            // Render first 5 pages initially
-            const initialPages = Math.min(5, this.totalPages);
-            for (let i = 1; i <= initialPages; i++) {
-                await this.renderPageInScroll(i);
+            // Use the first page's dimensions to reserve space for every page.
+            // This gives the reader a real scrollbar immediately, while pages
+            // are only rasterised when they come near the viewport.
+            const firstPage = await this.pdfDoc.getPage(1);
+            if (generation !== this.loadGeneration) return;
+            
+            const firstViewport = firstPage.getViewport({
+                scale: this.scale,
+                rotation: this.rotation
+            });
+            const pageWidth = Math.min(firstViewport.width, 1100);
+            const pageAspect = `${firstViewport.width} / ${firstViewport.height}`;
+            
+            for (let i = 1; i <= this.totalPages; i++) {
+                const placeholder = document.createElement('div');
+                placeholder.className = 'pdf-page-placeholder';
+                placeholder.dataset.pageNumber = String(i);
+                placeholder.style.setProperty('--page-width', `${pageWidth}px`);
+                placeholder.style.setProperty('--page-aspect', pageAspect);
+                
+                const pageLabel = document.createElement('div');
+                pageLabel.className = 'page-number-label';
+                pageLabel.textContent = `Page ${i}`;
+                placeholder.appendChild(pageLabel);
+                
+                this.pagesContainer.appendChild(placeholder);
+                this.pagePlaceholders.set(i, placeholder);
+                this.pageList.push(placeholder);
             }
             
-            this.scrollLoading.style.display = 'none';
+            this.scrollView.scrollTop = 0;
+            this.currentPage = 1;
+            const pageNumberInput = document.getElementById('pageNumber');
+            if (pageNumberInput) pageNumberInput.value = 1;
+            this.updateProgress();
+            
+            await this.renderVisiblePages();
+            if (generation !== this.loadGeneration) return;
+            
+            if (this.scrollLoading) this.scrollLoading.style.display = 'none';
+            this.updateCurrentPageFromScroll();
         } catch (error) {
             console.error('Error rendering scroll view:', error);
-            this.scrollLoading.style.display = 'none';
+            if (generation === this.loadGeneration && this.scrollLoading) {
+                this.scrollLoading.style.display = 'none';
+            }
         }
     }
     
     async renderPageInScroll(pageNum) {
-        if (this.renderedPages.has(pageNum)) return;
+        if (!this.pdfDoc) return;
+        if (this.renderedPages.has(pageNum) || this.renderingPages.has(pageNum)) return;
+        
+        const placeholder = this.pagePlaceholders.get(pageNum);
+        if (!placeholder) return;
+        
+        const generation = this.loadGeneration;
+        this.renderingPages.add(pageNum);
         
         try {
             const page = await this.pdfDoc.getPage(pageNum);
+            if (generation !== this.loadGeneration) return;
+            
             const viewport = page.getViewport({ scale: this.scale, rotation: this.rotation });
             
-            // Create canvas for this page
+            // Correct the reserved height if this page differs from page 1.
+            placeholder.style.setProperty(
+                '--page-aspect',
+                `${viewport.width} / ${viewport.height}`
+            );
+            
             const canvas = document.createElement('canvas');
             canvas.className = 'pdf-page';
-            canvas.height = viewport.height;
-            canvas.width = viewport.width;
-            canvas.dataset.pageNumber = pageNum;
+            canvas.height = Math.floor(viewport.height);
+            canvas.width = Math.floor(viewport.width);
+            canvas.dataset.pageNumber = String(pageNum);
+            canvas.setAttribute('aria-label', `Page ${pageNum}`);
             
-            // Create page container with label
-            const pageContainer = document.createElement('div');
-            pageContainer.style.position = 'relative';
-            pageContainer.style.marginBottom = '2rem';
-            
-            const pageLabel = document.createElement('div');
-            pageLabel.className = 'page-number-label';
-            pageLabel.textContent = `Page ${pageNum}`;
-            
-            pageContainer.appendChild(pageLabel);
-            pageContainer.appendChild(canvas);
-            this.pagesContainer.appendChild(pageContainer);
-            
-            // Render page
             const ctx = canvas.getContext('2d');
             await page.render({
                 canvasContext: ctx,
                 viewport: viewport
             }).promise;
+            if (generation !== this.loadGeneration) return;
             
+            placeholder.appendChild(canvas);
+            placeholder.classList.add('rendered');
             this.renderedPages.add(pageNum);
         } catch (error) {
-            console.error(`Error rendering page ${pageNum}:`, error);
+            if (generation === this.loadGeneration) {
+                console.error(`Error rendering page ${pageNum}:`, error);
+                placeholder.classList.add('render-error');
+            }
+        } finally {
+            if (generation === this.loadGeneration) {
+                this.renderingPages.delete(pageNum);
+            }
+        }
+    }
+    
+    findPageIndexAtY(y) {
+        const pages = this.pageList;
+        if (!pages.length) return 0;
+        
+        let low = 0;
+        let high = pages.length - 1;
+        
+        while (low < high) {
+            const mid = (low + high) >> 1;
+            const placeholder = pages[mid];
+            if (placeholder.offsetTop + placeholder.offsetHeight < y) {
+                low = mid + 1;
+            } else {
+                high = mid;
+            }
+        }
+        
+        return low;
+    }
+    
+    updateCurrentPageFromScroll() {
+        if (!this.pdfDoc || this.viewMode !== 'scroll' || !this.pageList.length) return;
+        
+        const probeY = this.scrollView.scrollTop +
+            Math.min(120, this.scrollView.clientHeight * 0.3);
+        const atBottom = this.scrollView.scrollTop + this.scrollView.clientHeight >=
+            this.scrollView.scrollHeight - 4;
+        const pageNum = atBottom
+            ? this.totalPages
+            : this.findPageIndexAtY(probeY) + 1;
+        
+        if (pageNum !== this.currentPage) {
+            this.currentPage = pageNum;
+            const pageNumberInput = document.getElementById('pageNumber');
+            if (pageNumberInput) pageNumberInput.value = pageNum;
+            this.updateProgress();
+        }
+    }
+    
+    async renderVisiblePages() {
+        if (!this.pdfDoc || this.viewMode !== 'scroll' || !this.pageList.length) return;
+        
+        const generation = this.loadGeneration;
+        const scrollTop = this.scrollView.scrollTop;
+        const viewportHeight = this.scrollView.clientHeight || window.innerHeight || 600;
+        const startY = Math.max(0, scrollTop - viewportHeight * 0.2);
+        const endY = scrollTop + viewportHeight * 1.8;
+        const startIndex = this.findPageIndexAtY(startY);
+        const targets = [];
+        
+        // Start at the first page near the viewport, not the far edge of the
+        // buffer, so a large jump never leaves the visible page blank.
+        for (let i = startIndex; i < this.pageList.length; i++) {
+            const placeholder = this.pageList[i];
+            if (placeholder.offsetTop > endY) break;
+            
+            const pageNum = i + 1;
+            if (!this.renderedPages.has(pageNum) && !this.renderingPages.has(pageNum)) {
+                targets.push(pageNum);
+            }
+        }
+        
+        // Render a few pages at a time; the next scroll pause fills any more.
+        for (const pageNum of targets.slice(0, 4)) {
+            if (generation !== this.loadGeneration) return;
+            await this.renderPageInScroll(pageNum);
+        }
+        
+        if (generation === this.loadGeneration) {
+            this.pruneRenderedPages();
+        }
+    }
+    
+    pruneRenderedPages() {
+        if (!this.pageList.length) return;
+        
+        const scrollTop = this.scrollView.scrollTop;
+        const viewportHeight = this.scrollView.clientHeight || window.innerHeight || 600;
+        const keepStart = scrollTop - viewportHeight * 2;
+        const keepEnd = scrollTop + viewportHeight * 3;
+        
+        for (let i = 0; i < this.pageList.length; i++) {
+            const pageNum = i + 1;
+            if (!this.renderedPages.has(pageNum)) continue;
+            
+            const placeholder = this.pageList[i];
+            const top = placeholder.offsetTop;
+            const bottom = top + placeholder.offsetHeight;
+            
+            if (bottom < keepStart || top > keepEnd) {
+                const canvas = placeholder.querySelector('canvas.pdf-page');
+                if (canvas) canvas.remove();
+                placeholder.classList.remove('rendered');
+                this.renderedPages.delete(pageNum);
+            }
         }
     }
     
     handleScroll() {
-        if (this.viewMode !== 'scroll') return;
+        if (this.viewMode !== 'scroll' || !this.pageList.length) return;
         
-        // Lazy load more pages as user scrolls
-        const container = this.scrollView;
-        const scrollPosition = container.scrollTop + container.clientHeight;
-        const scrollHeight = container.scrollHeight;
+        this.updateCurrentPageFromScroll();
         
-        // Load more pages when near bottom
-        if (scrollPosition > scrollHeight - 1000) {
-            const nextPage = this.renderedPages.size + 1;
-            if (nextPage <= this.totalPages && !this.rendering) {
-                this.rendering = true;
-                this.renderPageInScroll(nextPage).then(() => {
-                    this.rendering = false;
-                });
-            }
-        }
-        
-        // Update current page based on scroll position
-        const canvases = this.pagesContainer.querySelectorAll('.pdf-page');
-        canvases.forEach(canvas => {
-            const rect = canvas.getBoundingClientRect();
-            if (rect.top >= 0 && rect.top < window.innerHeight / 2) {
-                const pageNum = parseInt(canvas.dataset.pageNumber);
-                if (this.currentPage !== pageNum) {
-                    this.currentPage = pageNum;
-                    document.getElementById('pageNumber').value = pageNum;
-                    this.updateProgress();
-                }
-            }
-        });
+        // Wait for scrolling to pause before rasterising pages. This avoids
+        // rendering every page passed during a fast fling.
+        if (this.scrollRenderTimer) clearTimeout(this.scrollRenderTimer);
+        this.scrollRenderTimer = setTimeout(() => {
+            this.scrollRenderTimer = null;
+            this.renderVisiblePages();
+        }, 120);
     }
     
     goToPage(pageNum) {
         if (pageNum < 1 || pageNum > this.totalPages) return;
         
         if (this.viewMode === 'scroll') {
-            // Scroll to specific page
-            const canvas = this.pagesContainer.querySelector(`[data-page-number="${pageNum}"]`);
-            if (canvas) {
-                canvas.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            } else {
-                // Page not rendered yet, render it
-                this.renderPageInScroll(pageNum).then(() => {
-                    const newCanvas = this.pagesContainer.querySelector(`[data-page-number="${pageNum}"]`);
-                    if (newCanvas) {
-                        newCanvas.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            const placeholder = this.pagePlaceholders.get(pageNum);
+            
+            if (placeholder) {
+                this.currentPage = pageNum;
+                const pageNumberInput = document.getElementById('pageNumber');
+                if (pageNumberInput) pageNumberInput.value = pageNum;
+                this.updateProgress();
+                
+                if (this.scrollRenderTimer) {
+                    clearTimeout(this.scrollRenderTimer);
+                    this.scrollRenderTimer = null;
+                }
+                
+                // Jump immediately so intermediate pages are not rendered
+                // during a long smooth-scroll animation.
+                this.scrollView.scrollTo({
+                    top: placeholder.offsetTop,
+                    behavior: 'auto'
+                });
+                this.renderPageInScroll(pageNum);
+                this.renderVisiblePages();
+            } else if (this.pdfDoc) {
+                this.renderScrollView().then(() => {
+                    const newPlaceholder = this.pagePlaceholders.get(pageNum);
+                    if (newPlaceholder) {
+                        this.scrollView.scrollTo({
+                            top: newPlaceholder.offsetTop,
+                            behavior: 'auto'
+                        });
+                        this.renderPageInScroll(pageNum);
+                        this.renderVisiblePages();
                     }
                 });
             }
@@ -438,6 +694,9 @@ class PDFViewer {
             console.log('=== Opening NEW PDF ===');
             console.log('Path:', path);
             console.log('Name:', name);
+            
+            // Invalidate any page renders still running for the previous book.
+            this.loadGeneration += 1;
             
             // Close sidebar on mobile when opening PDF
             if (window.innerWidth <= 768) {
@@ -471,6 +730,13 @@ class PDFViewer {
                 this.pagesContainer.innerHTML = '';
             }
             this.renderedPages.clear();
+            this.renderingPages.clear();
+            this.pagePlaceholders.clear();
+            this.pageList = [];
+            if (this.scrollRenderTimer) {
+                clearTimeout(this.scrollRenderTimer);
+                this.scrollRenderTimer = null;
+            }
             
             // FORCE reset ALL state
             this.currentPage = 1;
@@ -478,22 +744,25 @@ class PDFViewer {
             this.scale = 1.5;
             this.rotation = 0;
             this.rendering = false;
-            this.viewMode = 'single';
+            this.viewMode = 'scroll';
             
             this.currentPdfPath = path;
             this.currentPdfName = name;
             
-            // Ensure single page view is active
+            // Vertical continuous scroll is the default reader view.
             if (this.singlePageView) {
-                this.singlePageView.style.display = 'flex';
+                this.singlePageView.style.display = 'none';
             }
             if (this.scrollView) {
-                this.scrollView.style.display = 'none';
+                this.scrollView.style.display = 'block';
+                this.scrollView.scrollTop = 0;
             }
             
             // Show modal and loading
             this.modal.classList.add('active');
-            this.loading.style.display = 'flex';
+            document.body.classList.add('reader-open');
+            if (this.loading) this.loading.style.display = 'none';
+            if (this.scrollLoading) this.scrollLoading.style.display = 'flex';
             document.body.style.overflow = 'hidden';
             
             // Show Add Bookmark button in header
@@ -520,9 +789,10 @@ class PDFViewer {
             }
             
             const loadingTask = pdfjsLib.getDocument({
-                url: path + '?nocache=' + cacheBuster,
-                cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/',
+                url: encodePdfPath(path) + '?nocache=' + cacheBuster,
+                cMapUrl: 'assets/pdfjs/cmaps/',
                 cMapPacked: true,
+                standardFontDataUrl: 'assets/pdfjs/standard_fonts/',
                 disableAutoFetch: true,  // Changed to true to force fresh load
                 disableStream: true,      // Changed to true to force fresh load
                 disableRange: true,       // Changed to true to force fresh load
@@ -545,22 +815,34 @@ class PDFViewer {
             // Always start from page 1 for library books (ignore saved position)
             this.currentPage = 1;
             
-            console.log('Rendering page 1 of NEW PDF');
+            console.log('Rendering vertical scroll view of NEW PDF');
             
-            // Render first page
-            await this.renderPage(1);
+            // Build the vertical page list and render the pages in view.
+            await this.renderScrollView();
             
             // Add to recent books
             this.addToRecent(name, path);
             
             // Hide loading
-            this.loading.style.display = 'none';
+            if (this.loading) this.loading.style.display = 'none';
+            if (this.scrollLoading) this.scrollLoading.style.display = 'none';
             
+            // Show a one-time hint so scrolling is easy to discover.
+            if (!this.hasShownTapHint) {
+                this.hasShownTapHint = true;
+                setTimeout(() => {
+                    if (this.modal.classList.contains('active')) {
+                        this.showToast('पृष्ठ देखने के लिए ऊपर/नीचे स्क्रॉल करें', 'info');
+                    }
+                }, 700);
+            }
+
             console.log('=== NEW PDF opened successfully ===');
             
         } catch (error) {
             console.error('!!! Error loading PDF !!!', error);
-            alert('Error loading PDF: ' + error.message);
+            const detail = error && error.message ? error.message : String(error);
+            alert('फ़ाइल लोड नहीं हो सकी। / Could not load this file.\n\n' + (name || '') + '\n' + detail);
             this.closePdf();
         }
     }
@@ -613,9 +895,6 @@ class PDFViewer {
             document.getElementById('pageNumber').value = pageNum;
             this.updateProgress();
             this.updateNavigationButtons();
-            
-            // Save position
-            this.savePosition(this.currentPdfPath, pageNum);
             
         } catch (error) {
             console.error('Error rendering page:', error);
@@ -759,8 +1038,12 @@ class PDFViewer {
     }
     
     updateProgress() {
+        if (!this.totalPages) return;
         const progress = Math.round((this.currentPage / this.totalPages) * 100);
-        document.getElementById('readingProgress').textContent = progress + '%';
+        const progressElement = document.getElementById('readingProgress');
+        if (progressElement) {
+            progressElement.textContent = progress + '%';
+        }
     }
     
     updateNavigationButtons() {
@@ -832,17 +1115,33 @@ class PDFViewer {
     }
     
     downloadPdf() {
+        if (!this.currentPdfPath) {
+            this.showToast('पहले कोई फ़ाइल खोलें / Please open a file first', 'error');
+            return;
+        }
+
         const link = document.createElement('a');
         link.href = this.currentPdfPath;
         link.download = this.currentPdfName;
+        link.rel = 'noopener';
+        document.body.appendChild(link);
         link.click();
+        setTimeout(() => link.remove(), 2000);
     }
     
     closePdf() {
         console.log('Closing PDF...');
         
+        // Stop any in-flight page renders from touching the next book.
+        this.loadGeneration += 1;
+        if (this.scrollRenderTimer) {
+            clearTimeout(this.scrollRenderTimer);
+            this.scrollRenderTimer = null;
+        }
+        
         this.modal.classList.remove('active');
-        document.body.style.overflow = 'auto';
+        document.body.classList.remove('reader-open');
+        document.body.style.overflow = '';
         this.pdfDoc = null;
         this.currentPage = 1;
         this.scale = 1.5;
@@ -854,55 +1153,12 @@ class PDFViewer {
         if (pageNumberInput) pageNumberInput.value = 1;
         if (totalPagesSpan) totalPagesSpan.textContent = '0';
         
-        // Hide Add Bookmark button in header
-        const addBookmarkHeaderBtn = document.getElementById('addBookmarkHeaderBtn');
-        if (addBookmarkHeaderBtn) {
-            addBookmarkHeaderBtn.style.display = 'none';
+        // Return to the main page, as requested.
+        if (typeof window.returnToHome === 'function') {
+            window.returnToHome();
         }
         
-        // Close sidebar on mobile
-        if (window.innerWidth <= 768) {
-            const sidebar = document.getElementById('sidebar');
-            if (sidebar) {
-                sidebar.classList.remove('active');
-            }
-        }
-        
-        // ALWAYS return to clean home page
-        // Hide any library listings or bookmark sections
-        const welcomeScreen = document.getElementById('welcomeScreen');
-        const bookmarksSection = document.getElementById('homeBookmarksSection');
-        const pdfGrid = document.getElementById('pdfGrid');
-        
-        // Show only welcome screen
-        if (welcomeScreen) {
-            welcomeScreen.style.display = 'flex';
-        }
-        
-        // Hide bookmarks section
-        if (bookmarksSection) {
-            bookmarksSection.style.display = 'none';
-        }
-        
-        // Remove any PDF cards from library view
-        if (pdfGrid) {
-            const pdfCards = pdfGrid.querySelectorAll('.pdf-card:not(.bookmark-card)');
-            pdfCards.forEach(card => card.remove());
-        }
-        
-        // Reset view bookmarks button
-        const viewBookmarksBtn = document.getElementById('viewBookmarksBtn');
-        if (viewBookmarksBtn) {
-            viewBookmarksBtn.innerHTML = '<i class="far fa-bookmark"></i><span>View Bookmarks</span>';
-        }
-        
-        // Hide empty state
-        const emptyState = document.getElementById('emptyState');
-        if (emptyState) {
-            emptyState.style.display = 'none';
-        }
-        
-        console.log('PDF closed, returned to clean home page');
+        console.log('PDF closed, returned to main page');
     }
     
     // Bookmarks
@@ -1098,7 +1354,7 @@ class PDFViewer {
         }
         
         if (recent.length === 0) {
-            list.innerHTML = '<p style="text-align: center; color: var(--text-tertiary);">No recent books</p>';
+            list.innerHTML = '<p style="text-align: center; color: var(--text-tertiary);">No recent files</p>';
             return;
         }
         
@@ -1161,17 +1417,21 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     
     let touchHandled = false;
+
+    const returnHomeFromReader = () => {
+        if (pdfViewer) pdfViewer.closePdf();
+    };
     
     closeBtn.addEventListener('touchend', (e) => {
         e.preventDefault();
         touchHandled = true;
-        if (pdfViewer) pdfViewer.closePdf();
+        returnHomeFromReader();
         setTimeout(() => { touchHandled = false; }, 300);
     });
     
     closeBtn.addEventListener('click', () => {
-        if (!touchHandled && pdfViewer) {
-            pdfViewer.closePdf();
+        if (!touchHandled) {
+            returnHomeFromReader();
         }
     });
     

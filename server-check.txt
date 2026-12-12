@@ -1,0 +1,7 @@
+Testing & files:
+  OK 200 10616683 bytes 0.1s  media/02 पाठ/01 Tatvarthsutra in Charts & Table.pdf
+     magic=b'%PDF-1.7'
+  OK 200 6702801 bytes 0.1s  media/08 ग्रन्थ/web तत्वार्थ सूत्र/web १ Tatvarthsutra_in_Charts_&_Table.pdf
+     magic=b'%PDF-1.7'
+HEAD checked 1805 in 59.5s
+bad: 0

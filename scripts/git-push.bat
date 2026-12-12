@@ -11,8 +11,8 @@ echo   Git Push Utility
 echo ========================================
 echo.
 
-REM Navigate to project root
-cd ..
+REM Navigate to project root (works regardless of current working directory)
+cd /d "%~dp0.."
 
 REM Check if git is installed
 git --version >nul 2>&1
@@ -101,8 +101,8 @@ if %ERRORLEVEL% EQU 0 (
     echo 3. No internet connection
     echo.
     echo Try:
-    echo   git remote -v  (to check remote)
-    echo   git push -u origin main  (to set upstream)
+    echo   git remote -v  ^(to check remote^)
+    echo   git push -u origin main  ^(to set upstream^)
     echo.
 )
 

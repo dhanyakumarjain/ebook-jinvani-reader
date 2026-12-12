@@ -28,8 +28,8 @@ if %ERRORLEVEL% NEQ 0 (
 echo [INFO] Python detected
 echo.
 
-REM Navigate to project root
-cd ..
+REM Navigate to project root (works regardless of current working directory)
+cd /d "%~dp0.."
 
 echo [INFO] Starting local server on port 8000...
 echo.
