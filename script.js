@@ -14,6 +14,14 @@ const STATE = {
     totalFolders: 0
 };
 
+// Media files are hosted on Hugging Face dataset; local paths are prefixed.
+const MEDIA_BASE_URL = 'https://huggingface.co/datasets/dhanyakumarjain/ebook-jinwani/resolve/main/';
+function resolveMediaUrl(path) {
+    const raw = String(path || '');
+    if (/^https?:\/\//i.test(raw)) return raw;
+    return MEDIA_BASE_URL + raw.split('/').map((s) => encodeURIComponent(s)).join('/');
+}
+
 let DOM = {};
 
 // ========================================
@@ -462,8 +470,9 @@ function openBook(book) {
 
 function downloadBook(book) {
     const link = document.createElement('a');
-    link.href = book.path;
+    link.href = resolveMediaUrl(book.path);
     link.download = book.name;
+    link.target = '_blank';
     link.rel = 'noopener';
     document.body.appendChild(link);
     link.click();

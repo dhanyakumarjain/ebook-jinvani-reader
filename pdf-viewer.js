@@ -2,6 +2,9 @@
 // ENHANCED PDF VIEWER
 // ========================================
 
+// Media files are hosted on Hugging Face dataset; local paths are prefixed.
+const MEDIA_BASE_URL = 'https://huggingface.co/datasets/dhanyakumarjain/ebook-jinwani/resolve/main/';
+
 // Encode each path segment so spaces, Devanagari, &, #, and ? in filenames
 // are passed to PDF.js safely.
 function encodePdfPath(path) {
@@ -9,6 +12,12 @@ function encodePdfPath(path) {
         .split('/')
         .map((segment) => encodeURIComponent(segment))
         .join('/');
+}
+
+function resolveMediaUrl(path) {
+    const raw = String(path || '');
+    if (/^https?:\/\//i.test(raw)) return raw;
+    return MEDIA_BASE_URL + encodePdfPath(raw);
 }
 
 class PDFViewer {
@@ -780,7 +789,7 @@ class PDFViewer {
             
             console.log('Loading NEW PDF from:', path);
             
-            // Load PDF with STRONG cache-busting and clear worker cache
+            // Load PDF with cache-busting and clear worker cache
             const cacheBuster = Date.now() + Math.random();
             
             // Clear PDF.js internal cache
@@ -788,8 +797,10 @@ class PDFViewer {
                 console.log('Clearing PDF.js cache');
             }
             
+            const resolvedUrl = resolveMediaUrl(path);
+            const separator = resolvedUrl.includes('?') ? '&' : '?';
             const loadingTask = pdfjsLib.getDocument({
-                url: encodePdfPath(path) + '?nocache=' + cacheBuster,
+                url: resolvedUrl + separator + 'nocache=' + cacheBuster,
                 cMapUrl: 'assets/pdfjs/cmaps/',
                 cMapPacked: true,
                 standardFontDataUrl: 'assets/pdfjs/standard_fonts/',
@@ -1121,8 +1132,9 @@ class PDFViewer {
         }
 
         const link = document.createElement('a');
-        link.href = this.currentPdfPath;
+        link.href = resolveMediaUrl(this.currentPdfPath);
         link.download = this.currentPdfName;
+        link.target = '_blank';
         link.rel = 'noopener';
         document.body.appendChild(link);
         link.click();

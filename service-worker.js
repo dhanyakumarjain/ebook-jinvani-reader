@@ -2,7 +2,7 @@
 // SERVICE WORKER - JINVANI EBOOK READER
 // ========================================
 
-const CACHE_NAME = 'jinvani-reader-v3.1';
+const CACHE_NAME = 'jinvani-reader-v4.0';
 
 // Core files required by the app. PDF.js is bundled locally so the reader
 // keeps working even when the CDN is unreachable.

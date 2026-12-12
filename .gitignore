@@ -1,0 +1,10 @@
+﻿# Media hosted on Hugging Face dataset (dhanyakumarjain/ebook-jinwani)
+# Keep local copies out of GitHub to avoid repo size/LFS limits.
+media/
+
+# Local/temp
+push-progress.log
+scripts/push-batches.ps1
+*.tmp
+.DS_Store
+Thumbs.db
